@@ -1,0 +1,68 @@
+#!/usr/bin/env perl
+# 提交信息检查：格式、中文摘要，以及本地配置的禁用词。
+# 规则见 https://github.com/Monologuter/dabashou/blob/main/docs/dabashou/Git规范.md
+# 启用：git config core.hooksPath .githooks
+use strict;
+use warnings;
+use utf8;
+
+binmode(STDERR, ':encoding(UTF-8)');
+
+my $file = shift or die "用法：commit-msg <提交信息文件>\n";
+open(my $fh, '<:encoding(UTF-8)', $file) or die "无法读取 $file：$!\n";
+my @lines;
+while (my $line = <$fh>) {
+    last if $line =~ /^# -+ >8 -+/;    # git commit -v 时，这一行以下是差异内容
+    next if $line =~ /^#/;
+    $line =~ s/\s+$//;
+    push @lines, $line;
+}
+close($fh);
+shift @lines while @lines && $lines[0] eq '';
+pop @lines while @lines && $lines[-1] eq '';
+
+my @errors;
+my $subject = $lines[0] // '';
+my $types = 'feat|fix|docs|refactor|perf|test|build|ci|chore|revert';
+
+if ($subject eq '') {
+    push @errors, '提交信息是空的';
+} elsif ($subject !~ /^(?:fixup|squash|amend)! /) {
+    if ($subject =~ /^(?:$types)(?:\([a-z0-9][a-z0-9_\/-]*\))?: (.+)$/) {
+        my $summary = $1;
+        push @errors, '摘要要用中文写' unless $summary =~ /\p{Han}/;
+        push @errors, '摘要不超过 50 个字符（现在是 ' . length($summary) . ' 个）'
+            if length($summary) > 50;
+        push @errors, '摘要末尾不加句号' if $summary =~ /[。.]$/;
+    } else {
+        push @errors, "第一行的格式应为「类型(范围): 中文摘要」，类型可选：$types";
+    }
+    push @errors, '第一行和正文之间要空一行' if @lines > 1 && $lines[1] ne '';
+}
+
+# 禁用词表放在本地，不进版本库：.git/info/commit-banned-words，
+# 每行一个正则表达式，不区分大小写，# 开头的行是注释。文件不存在就跳过这项检查。
+my $banned_file = `git rev-parse --git-path info/commit-banned-words 2>/dev/null`;
+chomp $banned_file;
+if ($banned_file ne '' && open(my $bf, '<:encoding(UTF-8)', $banned_file)) {
+    my $text = join("\n", @lines);
+    while (my $pattern = <$bf>) {
+        $pattern =~ s/\s+$//;
+        next if $pattern eq '' || $pattern =~ /^#/;
+        my $re = eval { qr/$pattern/i };
+        if (!$re) {
+            push @errors, "禁用词表里有无效的正则表达式：$pattern";
+        } elsif ($text =~ /($re)/) {
+            push @errors, "含有禁用词「$1」";
+        }
+    }
+    close($bf);
+}
+
+if (@errors) {
+    print STDERR "提交信息不符合规范：\n";
+    print STDERR "  - $_\n" for @errors;
+    print STDERR "示例：feat(ui): 新增设计规范层\n";
+    exit 1;
+}
+exit 0;

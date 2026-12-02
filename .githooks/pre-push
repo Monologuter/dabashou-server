@@ -1,0 +1,43 @@
+#!/bin/sh
+# 推送前检查。
+# 规则见 https://github.com/Monologuter/dabashou/blob/main/docs/dabashou/Git规范.md
+# 启用：git config core.hooksPath .githooks
+
+remote="$1"
+url="$2"
+zero=0000000000000000000000000000000000000000
+
+fail() {
+    echo "推送被拦下：$1" >&2
+    exit 1
+}
+
+case "$remote $url" in
+    upstream\ *|*github.com/rustdesk/*|*github.com:rustdesk/*)
+        fail "不向上游仓库推送" ;;
+esac
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case "$remote_ref" in
+        refs/heads/main)
+            # 仓库初始化时用 DABASHOU_ALLOW_MAIN_PUSH=1 放行，平时不用。
+            [ "$DABASHOU_ALLOW_MAIN_PUSH" = 1 ] ||
+                fail "main 只通过合并请求更新，请推送到短分支后发合并请求" ;;
+        refs/tags/v*|refs/tags/upstream/*)
+            [ "$remote_sha" = "$zero" ] ||
+                fail "标签 ${remote_ref#refs/tags/} 已经存在，不改动也不删除已发布的标签" ;;
+    esac
+
+    # 子模块指针必须指向 hbb_common 的 main 上已经推送的提交。
+    [ "$local_sha" = "$zero" ] && continue
+    sub_sha=$(git ls-tree "$local_sha" libs/hbb_common 2>/dev/null | awk '$2 == "commit" { print $3 }')
+    [ -n "$sub_sha" ] || continue
+    if ! git -C libs/hbb_common rev-parse -q --verify origin/main >/dev/null 2>&1; then
+        echo "提示：libs/hbb_common 没有初始化，跳过子模块检查" >&2
+        continue
+    fi
+    git -C libs/hbb_common merge-base --is-ancestor "$sub_sha" origin/main 2>/dev/null ||
+        fail "libs/hbb_common 指向的提交 $sub_sha 不在它的 origin/main 上，请先把 hbb_common 的改动合并并推送"
+done
+
+exit 0
