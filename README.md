@@ -1,35 +1,38 @@
-# RustDesk Server Program
+# 搭把手（Dabashou）服务端
 
-[![build](https://github.com/rustdesk/rustdesk-server/actions/workflows/build.yaml/badge.svg)](https://github.com/rustdesk/rustdesk-server/actions/workflows/build.yaml)
+[搭把手](https://github.com/Monologuter/dabashou)的服务端程序，基于 [rustdesk-server](https://github.com/rustdesk/rustdesk-server) 1.1.16 开发。
 
-[**Download**](https://github.com/rustdesk/rustdesk-server/releases)
+## 状态
 
-[**Manual**](https://rustdesk.com/docs/en/self-host/)
+项目处于早期阶段。信令和中继部分目前与 rustdesk-server 1.1.16 相同，还没有自己的改动；账号服务只有工程骨架。
 
-[**FAQ**](https://github.com/rustdesk/rustdesk/wiki/FAQ)
+## 内容
 
-[**How to migrate OSS to Pro**](https://rustdesk.com/docs/en/self-host/rustdesk-server-pro/installscript/#convert-from-open-source)
+| 目录 | 内容 |
+|---|---|
+| 仓库根目录 | 信令服务 `hbbs` 和中继服务 `hbbr` |
+| [`account/`](account/) | 账号服务，一个独立的 Rust 工程 |
 
-Self-host your own RustDesk server, it is free and open source.
+## 构建
 
-## How to build manually
-
-```bash
+```sh
+git clone --recurse-submodules https://github.com/Monologuter/dabashou-server.git
+cd dabashou-server
 cargo build --release
 ```
 
-Three executables will be generated in target/release.
+产出 `target/release/hbbs`、`target/release/hbbr` 和命令行工具 `target/release/rustdesk-utils`。
 
-- hbbs - RustDesk ID/Rendezvous server
-- hbbr - RustDesk relay server
-- rustdesk-utils - RustDesk CLI utilities
+工具版本、本地联调的步骤，以及分支和提交的规范，见客户端仓库里的文档：
 
-You can find updated binaries on the [Releases](https://github.com/rustdesk/rustdesk-server/releases) page.
+- [开发环境搭建](https://github.com/Monologuter/dabashou/blob/main/docs/dabashou/开发环境搭建.md)
+- [架构说明](https://github.com/Monologuter/dabashou/blob/main/docs/dabashou/架构说明.md)
+- [Git 规范](https://github.com/Monologuter/dabashou/blob/main/docs/dabashou/Git规范.md)
 
-If you want extra features, [RustDesk Server Pro](https://rustdesk.com/pricing.html) might suit you better.
+## 与 rustdesk-server 的关系
 
-If you want to develop your own server, [rustdesk-server-demo](https://github.com/rustdesk/rustdesk-server-demo) might be a better and simpler start for you than this repo.
+本仓库是 rustdesk-server 的分支，信令与中继的能力来自它，在此致谢。它不是 RustDesk 的官方产品，与 RustDesk 的开发者没有关联。
 
-## Installation
+## 许可证
 
-Please follow this [doc](https://rustdesk.com/docs/en/self-host/rustdesk-server-oss/)
+[AGPL-3.0](LICENSE)，与 rustdesk-server 相同。
